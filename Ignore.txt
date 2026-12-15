@@ -1,0 +1,176 @@
+# =============================================================================
+# ignore.txt
+# Files and folders the Technical Document Generator skips.
+#
+# The file is read again on every upload, so you can edit it at any time.
+# Only .py files are ever analyzed; these rules decide which of them are
+# skipped and which files are reported as excluded.
+# =============================================================================
+#
+# SYNTAX
+#   One pattern per line. Blank lines and lines starting with # are ignored.
+#   name        matches a file or folder with that name at any depth
+#   name/       a trailing slash matches folders only (everything inside is skipped)
+#   /name       a leading slash, or a slash in the middle, is relative to the
+#               project root (for example /scripts or docs/generated/)
+#   *           any characters within one path segment (*.log, test_*.py)
+#   ?           exactly one character
+#   [abc]       one character from the set ([!abc] is "not in the set")
+#   **          any number of folders (**/temp/, docs/**)
+#   !pattern    re-include something that an earlier pattern excluded
+#               (it cannot re-include a file inside an excluded folder)
+#   Matching is case-insensitive.
+#
+# OPTIONS
+#   Skip every folder whose name starts with a dot (.git, .venv, .github, ...).
+#   Set to false if your project keeps Python code in a hidden folder.
+#@ ignore_hidden_dirs = true
+#
+# =============================================================================
+
+
+# --- Environment and secrets -------------------------------------------------
+.env
+.env.*
+*.env
+.envrc
+.direnv/
+*.pem
+*.key
+*.pfx
+credentials.json
+secrets.json
+service-account*.json
+
+
+# --- Virtual environments ----------------------------------------------------
+.venv/
+venv/
+env/
+ENV/
+virtualenv/
+.virtualenv/
+.conda/
+conda-env/
+site-packages/
+
+
+# --- Python cache and tool output --------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pytype/
+.pyre/
+.hypothesis/
+.tox/
+.nox/
+.ipynb_checkpoints/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+
+# --- Version control ---------------------------------------------------------
+.git/
+.svn/
+.hg/
+.bzr/
+
+
+# --- IDE and editor configuration --------------------------------------------
+.idea/
+.vscode/
+.vs/
+.settings/
+.project
+.pydevproject
+.spyderproject
+.ropeproject/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+*~
+
+
+# --- Operating system files --------------------------------------------------
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+__MACOSX/
+
+
+# --- Node.js and front-end tooling -------------------------------------------
+node_modules/
+bower_components/
+jspm_packages/
+.npm/
+.yarn/
+.pnp.*
+npm-debug.log*
+yarn-error.log*
+
+
+# --- Build and packaging directories -----------------------------------------
+build/
+dist/
+_build/
+wheels/
+.eggs/
+*.egg-info/
+*.egg
+pip-wheel-metadata/
+cmake-build-*/
+
+
+# --- Logs --------------------------------------------------------------------
+logs/
+*.log
+*.log.*
+
+
+# --- Temporary and backup files ----------------------------------------------
+tmp/
+temp/
+.tmp/
+.cache/
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+*.pid
+
+
+# --- Database files ----------------------------------------------------------
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+*.mdb
+*.rdb
+
+
+# --- Generated output directories --------------------------------------------
+output/
+outputs/
+generated/
+mlruns/
+wandb/
+lightning_logs/
+
+
+# --- Optional: uncomment to skip more -----------------------------------------
+# tests/
+# test_*.py
+# *_test.py
+# migrations/
+# docs/
+# !tests/conftest.py

@@ -1,0 +1,27 @@
+# Technical Document Generator: third-party dependencies
+# Install with: pip install -r requirements.txt
+
+# Web interface
+streamlit>=1.55.0
+
+# Gemini API client (the 2.x series provides the models and interactions APIs)
+google-genai>=2.12.0,<3.0.0
+
+# Loads GEMINI_API_KEY and other settings from a local .env file
+python-dotenv>=1.0.1
+
+# Call graphs and dependency graphs built from the AST analysis
+networkx>=3.2
+
+# Python bindings for Graphviz (rendering flowcharts to images)
+# Also requires the Graphviz system package so the `dot` command is on your PATH:
+#   Debian/Ubuntu: sudo apt install graphviz
+#   macOS:         brew install graphviz
+#   Windows:       winget install graphviz
+graphviz>=0.20.3
+
+# Word (.docx) output
+python-docx>=1.1.2
+
+# PDF output (installs Pillow automatically for embedding flowchart images)
+reportlab>=4.2.0
