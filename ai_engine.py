@@ -1,65 +1,3 @@
-"""
-ai_engine.py
-
-Enterprise AI Research & Decision Intelligence Agent
-------------------------------------------------------
-AI processing module. All communication with the local Llama 3 model
-(served via Ollama) lives here, and nowhere else in the project.
-
-Responsibilities (and ONLY these):
-    - Send prompts to Ollama and return parsed, structured (JSON) results.
-    - Provide one reusable function per stage of the research workflow:
-      research analysis, evidence synthesis, alternative comparison,
-      risk analysis, recommendation generation, and final report
-      generation.
-    - Request structured JSON output from the model and defensively
-      parse it, tolerating minor formatting noise (markdown fences,
-      stray text) without silently accepting garbage.
-    - Distinguish "could not reach / use Ollama" failures from
-      "Ollama responded but the output was not usable" failures, so
-      callers (research_agent.py) can react appropriately.
-
-This module does NOT implement:
-    - Web search                       (see web_search.py)
-    - Document parsing / RAG           (see rag.py)
-    - Workflow orchestration           (see research_agent.py)
-    - Any UI                           (see app.py)
-    - Prompt text -- every prompt comes from prompts.py. This module
-      never constructs or edits instructional/prompt text itself,
-      including "avoid unsupported claims" style guardrails; those
-      belong in every prompts.py builder function.
-
-Configuration
---------------
-The Ollama model, host, and generation options are configurable via
-constructor arguments or environment variables:
-
-    OLLAMA_MODEL   (default: "llama3")
-    OLLAMA_HOST    (default: "http://localhost:11434")
-
-Contract with prompts.py
---------------------------
-prompts.py must expose one prompt-builder per stage, each returning a
-(system_prompt, user_prompt) tuple, and each responsible for grounding
-the model in the supplied context/evidence and instructing it to avoid
-unsupported claims:
-
-    build_research_analysis_prompt(question, context) -> (str, str)
-    build_evidence_synthesis_prompt(question, evidence) -> (str, str)
-    build_alternative_comparison_prompt(question, evidence, alternatives) -> (str, str)
-    build_risk_analysis_prompt(question, context, evidence) -> (str, str)
-    build_recommendation_prompt(question, findings, pros, cons, risks) -> (str, str)
-    build_final_report_prompt(question, sections) -> (str, str)
-
-Where:
-    context      : str                     -- free-form research context
-    evidence     : list[dict]               -- [{"id", "source", "url", "text"}, ...]
-    alternatives : list[str]                -- named options, may be empty
-    findings/pros/cons/risks : list[str]
-    sections     : dict                     -- outputs of the earlier stages,
-                                                keyed by stage name
-"""
-
 import json
 import logging
 import os
@@ -83,12 +21,8 @@ DEFAULT_MODEL = os.environ.get("OLLAMA_MODEL", "llama3")
 DEFAULT_HOST = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
 DEFAULT_TIMEOUT_SECONDS = 120
 DEFAULT_TEMPERATURE = 0.2
-DEFAULT_JSON_RETRIES = 1  # extra attempts if the model's output isn't valid JSON
+DEFAULT_JSON_RETRIES = 1  # extra attempts if the model's output isnt valid JSON
 
-
-# ----------------------------------------------------------------------
-# Errors
-# ----------------------------------------------------------------------
 class AIEngineError(Exception):
     """Base class for all ai_engine failures."""
 
@@ -106,19 +40,7 @@ class MalformedResponseError(AIEngineError):
     """
 
 
-# ----------------------------------------------------------------------
-# AIEngine
-# ----------------------------------------------------------------------
 class AIEngine:
-    """Reusable client for running structured reasoning tasks against a
-    local Llama 3 model served by Ollama.
-
-    Each public method corresponds to one stage of the research
-    workflow, accepts the research context / source information
-    relevant to that stage, and returns a parsed JSON dict. Prompt text
-    is never authored here -- every method delegates to a builder
-    function imported from prompts.py.
-    """
 
     def __init__(
         self,
@@ -135,9 +57,6 @@ class AIEngine:
         self.json_retries = max(0, json_retries)
         self._client = Client(host=self.host, timeout=self.timeout)
 
-    # ------------------------------------------------------------------
-    # Public, reusable, stage-specific functions
-    # ------------------------------------------------------------------
     def analyze_research(self, question: str, context: Optional[str] = None) -> Dict[str, Any]:
         """Initial pass over the question (and any free-form research
         context) to frame the research angle and key sub-questions
@@ -151,10 +70,6 @@ class AIEngine:
     def synthesize_evidence(
         self, question: str, evidence: List[Dict[str, Any]]
     ) -> Dict[str, Any]:
-        """Combine web and document evidence into key findings, each
-        grounded in a specific evidence id (see EvidenceItem in
-        research_agent.py) so citations can be validated afterwards.
-        """
         system_prompt, user_prompt = prompts.build_evidence_synthesis_prompt(
             question=question, evidence=evidence
         )
@@ -218,18 +133,10 @@ class AIEngine:
         )
         return self._generate_json(system_prompt, user_prompt)
 
-    # ------------------------------------------------------------------
-    # Low-level primitive, kept public for callers that already have a
-    # ready-made (system_prompt, user_prompt) pair -- e.g. an
-    # orchestrator composing its own prompt via prompts.py.
-    # ------------------------------------------------------------------
     def generate_json(self, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
         """Run a single structured-output call and return parsed JSON."""
         return self._generate_json(system_prompt, user_prompt)
 
-    # ------------------------------------------------------------------
-    # Internals: generation + defensive parsing
-    # ------------------------------------------------------------------
     def _generate_json(self, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
         """Call Ollama and parse the result as JSON. If parsing fails,
         retry the generation (fresh sampling can produce valid output
@@ -257,15 +164,6 @@ class AIEngine:
         raise last_error
 
     def _call_ollama(self, system_prompt: str, user_prompt: str) -> str:
-        """Send a chat request to Ollama and return the raw text content.
-
-        Raises:
-            OllamaConnectionError: the request could not be completed at
-                all (network failure, model not found, server error,
-                timeout, ...).
-            MalformedResponseError: Ollama responded but with no usable
-                text content.
-        """
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},

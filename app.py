@@ -1,44 +1,3 @@
-"""
-app.py
-
-Enterprise AI Research & Decision Intelligence Agent
-------------------------------------------------------
-Streamlit front-end ONLY.
-
-This file is intentionally free of any AI, RAG, or web-search logic.
-All heavy lifting (LLM calls via Ollama/Llama 3, web search, document
-parsing, RAG retrieval, and evidence synthesis) is delegated to
-`research_agent.py`, which this UI treats as a black box.
-
-Expected contract with research_agent.py
------------------------------------------
-research_agent.py must expose a `ResearchAgent` class with a method:
-
-    ResearchAgent().run(
-        question,
-        document_paths=None,       # list[str] of saved upload paths
-        progress_callback=None,    # callable(stage: str, percent: int)
-    )  ->  dict | object
-
-The return value should provide the following fields (as dict keys or
-object attributes). Any missing field is simply hidden in the UI:
-
-    executive_summary   : str
-    key_findings         : list[str]
-    evidence              : list[str] | list[dict]     (dict may have
-                              'point'/'claim', 'source'/'url', 'excerpt')
-    pros                   : list[str]
-    cons                   : list[str]
-    risks                  : list[str]
-    recommendation       : str
-    confidence_score     : float                        (0-1 or 0-100)
-    sources                : list[str] | list[dict]     (dict may have
-                              'title', 'url')
-
-This UI is defensive: it accepts both dict-style and attribute-style
-results, and degrades gracefully if fields are missing.
-"""
-
 import os
 import tempfile
 import traceback
@@ -46,11 +5,6 @@ from typing import Any, List, Optional
 
 import streamlit as st
 
-# ----------------------------------------------------------------------
-# Import the backend workflow. Wrapped in try/except so the UI still
-# renders (with a clear message) even if research_agent.py is missing
-# or fails to import for some reason.
-# ----------------------------------------------------------------------
 AGENT_IMPORT_ERROR: Optional[str] = None
 try:
     from research_agent import ResearchAgent
@@ -59,9 +13,6 @@ except Exception as exc:  # pragma: no cover
     AGENT_IMPORT_ERROR = str(exc)
 
 
-# ----------------------------------------------------------------------
-# Page configuration & light styling
-# ----------------------------------------------------------------------
 st.set_page_config(
     page_title="Enterprise AI Research & Decision Intelligence Agent",
     page_icon="🧭",
@@ -101,10 +52,6 @@ CUSTOM_CSS = """
 """
 st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
-
-# ----------------------------------------------------------------------
-# Session state initialization
-# ----------------------------------------------------------------------
 if "result" not in st.session_state:
     st.session_state.result = None
 if "last_question" not in st.session_state:
@@ -112,10 +59,6 @@ if "last_question" not in st.session_state:
 if "error" not in st.session_state:
     st.session_state.error = None
 
-
-# ----------------------------------------------------------------------
-# Helpers
-# ----------------------------------------------------------------------
 def _get(obj: Any, key: str, default: Any = None) -> Any:
     """Read `key` from either a dict-like or attribute-style object."""
     if obj is None:
@@ -160,9 +103,6 @@ def _save_uploaded_files(uploaded_files) -> List[str]:
     return paths
 
 
-# ----------------------------------------------------------------------
-# Sidebar
-# ----------------------------------------------------------------------
 with st.sidebar:
     st.markdown("### 🧭 About")
     st.write(
@@ -195,9 +135,6 @@ with st.sidebar:
             st.rerun()
 
 
-# ----------------------------------------------------------------------
-# Header
-# ----------------------------------------------------------------------
 st.title("🧭 Enterprise AI Research & Decision Intelligence Agent")
 st.caption(
     "Ask a research question or describe a business decision. The agent "
@@ -205,9 +142,6 @@ st.caption(
     "evidence-backed recommendation."
 )
 
-# ----------------------------------------------------------------------
-# Input form
-# ----------------------------------------------------------------------
 with st.form("research_form", clear_on_submit=False):
     question = st.text_area(
         "Research question or business decision problem",
@@ -232,9 +166,6 @@ with st.form("research_form", clear_on_submit=False):
             "🔍 Research / Analyze", use_container_width=True
         )
 
-# ----------------------------------------------------------------------
-# Run the research workflow
-# ----------------------------------------------------------------------
 if submitted:
     st.session_state.error = None
 
@@ -286,15 +217,9 @@ if submitted:
             with st.expander("Error details"):
                 st.code(traceback.format_exc())
 
-# ----------------------------------------------------------------------
-# Error display (persists across reruns until the next submission)
-# ----------------------------------------------------------------------
 if st.session_state.error:
     st.error(f"Something went wrong while researching: {st.session_state.error}")
 
-# ----------------------------------------------------------------------
-# Results display
-# ----------------------------------------------------------------------
 result = st.session_state.result
 
 if result is not None:

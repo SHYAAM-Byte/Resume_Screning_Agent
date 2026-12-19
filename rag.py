@@ -1,63 +1,3 @@
-"""
-rag.py
-
-Enterprise AI Research & Decision Intelligence Agent
-------------------------------------------------------
-Lightweight, MVP-scoped RAG (retrieval-augmented generation) module.
-
-Responsibilities (and ONLY these):
-    - Extract text from uploaded PDF, DOCX, and TXT documents.
-    - Split extracted text into meaningful, sentence-aware chunks.
-    - Represent chunks as lightweight embeddings and store them in a
-      simple in-memory vector store.
-    - Retrieve the chunks most relevant to a research question, with
-      source (filename / page) metadata attached.
-    - Fail gracefully on missing, empty, unsupported, or corrupted
-      documents -- one bad file never breaks ingestion of the rest.
-
-This module does NOT implement:
-    - The LLM client / Ollama calls      (see ai_engine.py)
-    - Web search                          (see web_search.py)
-    - Workflow orchestration              (see research_agent.py)
-    - Any UI                              (see app.py)
-
-Design notes (why this stays simple)
---------------------------------------
-Per the MVP scope, this module deliberately avoids:
-    - External vector databases or servers (Chroma, Pinecone,
-      pgvector, etc.) -- everything lives in plain Python objects for
-      the lifetime of a DocumentRetriever instance.
-    - Downloaded neural embedding models (sentence-transformers,
-      torch, etc.) or embedding API calls -- "embeddings" here are a
-      hand-rolled TF-IDF vector representation (stdlib `math` +
-      `collections.Counter` only), which is a well-understood,
-      dependency-free stand-in appropriate for MVP-scale document
-      sets. The public interface below does not leak this detail, so
-      it can be swapped for a real embedding model later without
-      touching research_agent.py.
-
-Each `ingest()` call rebuilds the index from scratch from the given
-document paths; incremental/append indexing is out of scope for this
-MVP and would complicate the TF-IDF vocabulary in ways not worth the
-complexity here.
-
-Public interface (what research_agent.py calls)
---------------------------------------------------
-    class DocumentRetriever:
-        def ingest(self, document_paths: list[str]) -> None
-        def retrieve(self, query: str, top_k: int = 6) -> list[dict]
-
-    Each dict returned by `retrieve()` has the keys:
-        "text"   : str            -- the retrieved chunk's text
-        "source" : str            -- originating filename
-        "page"   : int | None     -- 1-based page number (PDF only)
-        "score"  : float          -- cosine similarity, 0.0-1.0
-
-Lower-level, independently reusable building blocks (`extract_pages`,
-`chunk_text`) are also exposed for callers that want extraction or
-chunking without the full retrieval pipeline.
-"""
-
 import logging
 import math
 import os
@@ -90,10 +30,6 @@ _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
 _TOKEN_RE = re.compile(r"[A-Za-z0-9]+")
 _TXT_ENCODINGS: Tuple[str, ...] = ("utf-8", "utf-16", "latin-1")
 
-
-# ----------------------------------------------------------------------
-# Errors
-# ----------------------------------------------------------------------
 class DocumentExtractionError(Exception):
     """Raised when a single document cannot be opened or parsed.
 
@@ -102,10 +38,6 @@ class DocumentExtractionError(Exception):
     letting it abort the whole ingest.
     """
 
-
-# ----------------------------------------------------------------------
-# Data model
-# ----------------------------------------------------------------------
 @dataclass(frozen=True)
 class DocumentChunk:
     """A single chunk of text extracted from an uploaded document."""
@@ -117,9 +49,6 @@ class DocumentChunk:
     chunk_index: int        # position of this chunk within its source document
 
 
-# ----------------------------------------------------------------------
-# Text extraction
-# ----------------------------------------------------------------------
 def extract_pages(path: str) -> List[Tuple[Optional[int], str]]:
     """Extract text from a PDF, DOCX, or TXT file.
 
@@ -197,24 +126,11 @@ def _extract_txt_pages(path: str) -> List[Tuple[Optional[int], str]]:
         f"Could not decode text file '{path}' with any of {_TXT_ENCODINGS}: {last_error}"
     )
 
-
-# ----------------------------------------------------------------------
-# Chunking
-# ----------------------------------------------------------------------
 def chunk_text(
     text: str,
     chunk_size: int = DEFAULT_CHUNK_SIZE,
     overlap: int = DEFAULT_CHUNK_OVERLAP,
 ) -> List[str]:
-    """Split `text` into meaningful, sentence-respecting chunks of
-    roughly `chunk_size` characters, carrying up to `overlap`
-    characters of trailing context into the next chunk for continuity.
-
-    `chunk_size`/`overlap` are approximate targets rather than hard
-    guarantees -- appropriate for this module's MVP scope. A single
-    sentence longer than `chunk_size` is hard-split on its own so it
-    can never produce an unbounded chunk.
-    """
     normalized = re.sub(r"\s+", " ", (text or "")).strip()
     if not normalized:
         return []
@@ -271,9 +187,6 @@ def chunk_text(
     return chunks
 
 
-# ----------------------------------------------------------------------
-# Minimal, dependency-free TF-IDF "embedding" + cosine similarity
-# ----------------------------------------------------------------------
 def _tokenize(text: str) -> List[str]:
     return [t.lower() for t in _TOKEN_RE.findall(text)]
 
@@ -332,9 +245,6 @@ def _cosine_similarity(vector_a: Dict[str, float], vector_b: Dict[str, float]) -
     return sum(weight * vector_b.get(token, 0.0) for token, weight in vector_a.items())
 
 
-# ----------------------------------------------------------------------
-# Local vector store
-# ----------------------------------------------------------------------
 class LocalVectorStore:
     """A minimal, in-memory vector store: TF-IDF vectors kept in plain
     Python objects, no external database or ANN index. Appropriate for
