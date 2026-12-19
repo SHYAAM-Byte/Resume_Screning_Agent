@@ -1,22 +1,3 @@
-"""
-ai_engine.py — LLM orchestration layer for the AI Interviewer (Ollama + Llama 3).
-
-Two layers, kept deliberately separate:
-
-  1. `OllamaClient` — a thin wrapper around the Ollama chat API. It knows
-     how to send a prompt and get raw text back. It knows NOTHING about
-     prompts, JSON schemas, or interview logic.
-
-  2. `AIEngine` — the task-specific layer (resume analysis, question
-     generation, answer evaluation, final report). It builds prompts via
-     prompts.py, calls `OllamaClient`, validates the JSON response against
-     an expected schema, and retries with a corrective prompt on failure.
-
-Neither class knows about interview_id, sessions, Streamlit, or the
-database — that orchestration belongs in interviewer.py. ai_engine.py's
-only job is: build prompt -> call model -> return validated structured data.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -37,16 +18,12 @@ __all__ = [
     "DEFAULT_MODEL",
 ]
 
-# Configurable via environment variable so the model can be changed without
-# touching code (e.g. OLLAMA_MODEL=llama3:70b). Falls back to plain "llama3".
 DEFAULT_MODEL = os.environ.get("OLLAMA_MODEL", "llama3")
 DEFAULT_HOST = os.environ.get("OLLAMA_HOST")  # None -> ollama-python's own default
 DEFAULT_TEMPERATURE = 0.3
 DEFAULT_MAX_RETRIES = 3
 DEFAULT_TIMEOUT_SECONDS = 120
 
-# Required top-level keys for each task's JSON response. Used to validate
-# the model's output before it's trusted by the rest of the application.
 RESUME_ANALYSIS_KEYS = (
     "candidate_name",
     "seniority_level",
@@ -68,12 +45,9 @@ FINAL_REPORT_KEYS = (
 
 try:
     import ollama  # type: ignore
-except ImportError:  # pragma: no cover - exercised only when dependency missing
+except ImportError: 
     ollama = None  # noqa: N816
 
-
-# --------------------------------------------------------------------------
-# Exceptions
 # --------------------------------------------------------------------------
 class AIEngineError(Exception):
     """Base exception for all ai_engine failures."""
@@ -86,10 +60,6 @@ class OllamaConnectionError(AIEngineError):
 class InvalidResponseError(AIEngineError):
     """Raised when the model's response isn't valid JSON after all retries."""
 
-
-# --------------------------------------------------------------------------
-# Layer 1: raw API access only — no prompt or schema knowledge
-# --------------------------------------------------------------------------
 class OllamaClient:
     """Minimal wrapper around the Ollama chat API. One job: text in, text out."""
 
@@ -157,21 +127,7 @@ class OllamaClient:
             content = getattr(message, "content", None) if message is not None else None
         return (content or "").strip()
 
-
-# --------------------------------------------------------------------------
-# Layer 2: task-specific AI operations — prompts + validation + retry
-# --------------------------------------------------------------------------
 class AIEngine:
-    """
-    High-level AI operations for the interviewer: resume analysis, question
-    generation, answer evaluation, and final report generation.
-
-    Every method returns a plain Python dict/list validated against a fixed
-    JSON schema (see the *_KEYS constants above). If the model's response is
-    missing required keys or isn't valid JSON, the request is retried with a
-    corrective prompt up to `max_retries` times before raising
-    `InvalidResponseError`.
-    """
 
     def __init__(
         self,
@@ -196,9 +152,6 @@ class AIEngine:
         """The configured Ollama model name (e.g. 'llama3', 'llama3:70b')."""
         return self.client.model
 
-    # ---------------------------------------------------------------- #
-    # Task 1: Resume analysis
-    # ---------------------------------------------------------------- #
     def analyze_resume(self, resume_text: str) -> Dict[str, Any]:
         """
         Analyze resume text and return a structured candidate profile.
@@ -214,23 +167,12 @@ class AIEngine:
             task_name="resume analysis",
         )
 
-    # ---------------------------------------------------------------- #
-    # Task 2: Interview question generation
-    # ---------------------------------------------------------------- #
     def generate_questions(
         self,
         resume_analysis: Dict[str, Any],
         num_questions: int = 5,
         difficulty: str = "medium",
     ) -> List[str]:
-        """
-        Generate interview questions tailored to the candidate's profile.
-
-        Returns:
-            A list of question strings. Callers should treat the count as
-            best-effort (the model is asked for an exact count but may not
-            always comply) rather than assuming `len(result) == num_questions`.
-        """
         if num_questions < 1:
             raise ValueError("num_questions must be at least 1.")
 
@@ -251,9 +193,6 @@ class AIEngine:
             raise InvalidResponseError("Question generation returned no usable questions.")
         return cleaned
 
-    # ---------------------------------------------------------------- #
-    # Task 3: Answer evaluation
-    # ---------------------------------------------------------------- #
     def evaluate_answer(
         self,
         question: str,

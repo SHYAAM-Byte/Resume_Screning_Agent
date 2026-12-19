@@ -90,15 +90,6 @@ from groq import Groq
 
 logger = logging.getLogger(__name__)
 
-# -------------------------------------------------------
-# Configure your Groq API key
-# -------------------------------------------------------
-# Recommended:
-# set GROQ_API_KEY=your_key (Windows)
-#
-# or place it in a .env and load it before importing.
-# -------------------------------------------------------
-
 client = Groq(
     api_key=os.getenv("GROQ_API_KEY")
 )

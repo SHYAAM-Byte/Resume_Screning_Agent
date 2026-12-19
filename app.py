@@ -56,10 +56,6 @@ def reset_interview():
         del st.session_state[key]
     init_session_state()
 
-
-# --------------------------------------------------------------------------
-# Sidebar
-# --------------------------------------------------------------------------
 def render_sidebar():
     with st.sidebar:
         st.header("Session")
